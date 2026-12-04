@@ -1,0 +1,33 @@
+﻿# ==============================================================
+# ⚠️ 本 Worker 已迁到 GitHub Actions，Cloudflare 上已删除。
+#    cron 由 cron-job.org 外部触发 workflow_dispatch。
+#    本文件保留仅供需要时回滚到 Cloudflare 部署。
+# ==============================================================
+
+name = "bluemap-keepalive"
+main = "index.js"
+compatibility_date = "2026-11-14"
+
+# ---------------------------------------------------------------
+# 定时任务：每 9 分钟检查一次机器状态
+# ---------------------------------------------------------------
+[triggers]
+crons = ["*/9 * * * *"]
+
+# ---------------------------------------------------------------
+# 机器凭据（必填，不写默认值）
+#
+# 这里刻意留空：真实值请用 wrangler secret 注入，不要提交到仓库。
+#
+#   wrangler secret put IB_KEY_MACHINE2 --name bluemap-keepalive
+#   wrangler secret put IB_MID_MACHINE2 --name bluemap-keepalive
+#
+# 变量名规则：MACHINE_NAMES 里的名字大写，非字母数字转下划线。
+# 例如 name:'machine2' → IB_KEY_MACHINE2 / IB_MID_MACHINE2
+# ---------------------------------------------------------------
+[vars]
+# IB_KEY_MACHINE2 = ""    # 用 secret 注入，不要填在这里
+# IB_MID_MACHINE2 = ""    # 用 secret 注入，不要填在这里
+
+# 想同时保多台机器：在 index.js 的 MACHINE_NAMES 里加名字，
+# 然后按同样规则补 IB_KEY_<NAME> / IB_MID_<NAME> 两对 secret。

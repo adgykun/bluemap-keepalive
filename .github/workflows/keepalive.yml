@@ -1,0 +1,66 @@
+name: keepalive
+
+# ===============================================================
+# InstaBox 机器保活
+#
+# 每 9 分钟给机器续一次租约，防止空闲自动挂起。
+# 机器一旦 suspended，续租是无效的，所以还带了唤醒状态机。
+#
+# ⚠️ 这个任务必须靠外部触发
+#    GitHub 自带 schedule 在免费版延迟 5-8 小时是常态，
+#    而机器的 autoSuspendAfterSeconds 只有 1800（30 分钟）。
+#    靠 GitHub 自己的 cron 保活，机器 30 分钟后必挂。
+#
+#    实际触发源：cron-job.org 每 9 分钟调 workflow_dispatch
+#    配置方式见 README。
+#
+# 需要的 Secrets：
+#   IB_KEY_MACHINE2   InstaBox API key
+#   IB_MID_MACHINE2   InstaBox 机器 ID
+# ===============================================================
+
+on:
+  # 兜底。实际不指望它，但万一外部触发挂了还能续上
+  schedule:
+    - cron: '*/9 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 不允许并发：两个实例同时操作同一台机器会打架
+concurrency:
+  group: bluemap-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 执行保活
+        env:
+          IB_KEY_MACHINE2: ${{ secrets.IB_KEY_MACHINE2 }}
+          IB_MID_MACHINE2: ${{ secrets.IB_MID_MACHINE2 }}
+        run: node run.mjs
+
+      - name: 心跳上报
+        if: always()
+        continue-on-error: true
+        run: |
+          URL="${{ secrets.HEALTHCHECKS_URL }}"
+          [ -z "$URL" ] && exit 0
+          if [ "${{ job.status }}" = "success" ]; then
+            curl -fsS -m 10 "$URL" || true
+          else
+            curl -fsS -m 10 "$URL/fail" || true
+          fi
