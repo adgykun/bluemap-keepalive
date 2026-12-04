@@ -146,6 +146,30 @@ curl -X PUT https://api.cron-job.org/jobs \
 | `IB_MID_MACHINE2` | 机器 ID（`m_` 开头） |
 | `HEALTHCHECKS_URL` | 可选，Healthchecks.io 心跳地址 |
 
+## 失败通知
+
+保活失败时自动推飞书。
+
+**每 9 分钟跑一次，失败会很吵。** 但沉默更危险 —— 机器挂起了你也不知道，
+等要用的时候才发现已经停机几小时。
+
+如果觉得通知太频繁，有两个选择：
+
+- 把 workflow 里的失败通知步骤删掉，改用心跳（Healthchecks.io）的告警
+- 或者接受噪音 —— 保活失败通常意味着 API key 失效或机器被封，值得立刻知道
+
+实现是根目录的 `notify.sh`，在 workflow 的 `if: failure()` 步骤里调用。
+
+**两个坑**：
+
+- **飞书失败时也返回 HTTP 200**，真正要看响应体里的 `code` 字段。
+  `{"code":0}` 是成功，`{"code":9499}` 是失败。只判断 HTTP 状态码会把失败当成功。
+- **JSON 转义不能依赖 python3**。最初用 `python3 -c 'json.dumps(...)'`，
+  本地 Git bash 没有它，转义直接失败，飞书回 9499 Bad Request。
+  现在改成纯 bash 字符串替换，零依赖。
+
+通知失败不影响主任务 —— `notify.sh` 退出码永远是 0。
+
 ## 出问题怎么查
 
 **Actions 显示成功但机器还是挂的**：看日志里的 `stateBefore` / `stateAfter`。
