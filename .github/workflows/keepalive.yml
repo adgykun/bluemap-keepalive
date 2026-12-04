@@ -64,3 +64,18 @@ jobs:
           else
             curl -fsS -m 10 "$URL/fail" || true
           fi
+
+      # 保活任务每 9 分钟跑一次，失败会很吵。
+      # 但沉默更危险 —— 机器挂起了你也不知道。
+      # 所以这里照常通知，如果你觉得烦，把这段删掉改用心跳的告警。
+      - name: 失败通知
+        if: failure()
+        continue-on-error: true
+        env:
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+        run: |
+          BODY="仓库：${{ github.repository }}
+          流程：${{ github.workflow }}
+          时间：$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S')
+          日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          bash notify.sh "❌ 机器保活失败" "$BODY"
